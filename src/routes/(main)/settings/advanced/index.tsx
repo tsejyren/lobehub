@@ -55,6 +55,8 @@ const Page = memo(() => {
     enableImessage,
     enableFleet,
     enableClaudeCodeSdk,
+    enableHeteroSessionImport,
+    enableFoldFinishedTurn,
     enableMessageTextSelectionActions,
     enableOAuthApps,
     enableInAppBrowser,
@@ -70,6 +72,8 @@ const Page = memo(() => {
     labPreferSelectors.enableImessage(s),
     labPreferSelectors.enableFleet(s),
     labPreferSelectors.enableClaudeCodeSdk(s),
+    labPreferSelectors.enableHeteroSessionImport(s),
+    labPreferSelectors.enableFoldFinishedTurn(s),
     labPreferSelectors.enableMessageTextSelectionActions(s),
     labPreferSelectors.enableOAuthApps(s),
     labPreferSelectors.enableInAppBrowser(s),
@@ -211,6 +215,19 @@ const Page = memo(() => {
     {
       children: (
         <Switch
+          checked={enableFoldFinishedTurn}
+          loading={!isPreferenceInit}
+          onChange={(checked) => updateLab({ enableFoldFinishedTurn: checked })}
+        />
+      ),
+      className: styles.labItem,
+      desc: tLabs('features.foldFinishedTurn.desc'),
+      label: tLabs('features.foldFinishedTurn.title'),
+      minWidth: undefined,
+    },
+    {
+      children: (
+        <Switch
           checked={enableMessageTextSelectionActions}
           loading={!isPreferenceInit}
           onChange={(checked) => updateLab({ enableMessageTextSelectionActions: checked })}
@@ -286,6 +303,21 @@ const Page = memo(() => {
             className: styles.labItem,
             desc: tLabs('features.claudeCodeSdk.desc'),
             label: tLabs('features.claudeCodeSdk.title'),
+            minWidth: undefined,
+          } satisfies FormItemProps,
+          // rides on the Claude Code hetero-agent stack: scans local CLI
+          // transcripts via the Electron main process — desktop only
+          {
+            children: (
+              <Switch
+                checked={enableHeteroSessionImport}
+                loading={!isPreferenceInit}
+                onChange={(checked: boolean) => updateLab({ enableHeteroSessionImport: checked })}
+              />
+            ),
+            className: styles.labItem,
+            desc: tLabs('features.heteroSessionImport.desc'),
+            label: tLabs('features.heteroSessionImport.title'),
             minWidth: undefined,
           } satisfies FormItemProps,
         ]
