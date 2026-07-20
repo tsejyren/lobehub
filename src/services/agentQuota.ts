@@ -42,6 +42,10 @@ class AgentQuotaService {
   unbindAccount = async (bindingId: string) =>
     lambdaClient.agentQuota.unbindAccount.mutate({ id: bindingId });
 
+  /** Edit account info (display label, enabled flag). */
+  updateAccount = async (id: string, value: { enabled?: boolean; label?: string }) =>
+    lambdaClient.agentQuota.updateAccount.mutate({ id, value });
+
   /** Who the load balancer would pick right now (Auto mode preview + reason). */
   selectAccountForAgent = async (agentId: string, modelScope?: string) =>
     lambdaClient.agentQuota.selectAccountForAgent.query({ agentId, modelScope });

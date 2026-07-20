@@ -1,18 +1,24 @@
 'use client';
 
-import { ActionIcon, Flexbox, Icon, Text } from '@lobehub/ui';
-import { createModal, Segmented, Switch } from '@lobehub/ui/base-ui';
+import { ActionIcon, DropdownMenu, Flexbox, Icon, Input, Text } from '@lobehub/ui';
+import { Button, createModal, Switch } from '@lobehub/ui/base-ui';
+import { Radio } from 'antd';
 import { createStaticStyles, cssVar } from 'antd-style';
 import { t as i18nT } from 'i18next';
-import { CircleDotIcon, CircleIcon, Trash2Icon, ZapIcon } from 'lucide-react';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { MoreHorizontalIcon, PencilIcon, Trash2Icon, ZapIcon } from 'lucide-react';
+import { memo, useCallback, useEffect, useImperativeHandle, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { agentQuotaService } from '@/services/agentQuota';
 
 const styles = createStaticStyles(({ css }) => ({
-  banner: css`
-    padding-block: 8px;
+  hint: css`
+    font-size: 12px;
+    color: ${cssVar.colorTextTertiary};
+  `,
+  routing: css`
+    margin-inline-start: 26px;
+    padding-block: 6px;
     padding-inline: 10px;
     border-radius: ${cssVar.borderRadius};
 
@@ -21,25 +27,8 @@ const styles = createStaticStyles(({ css }) => ({
 
     background: ${cssVar.colorFillQuaternary};
   `,
-  hint: css`
-    font-size: 12px;
-    color: ${cssVar.colorTextTertiary};
-  `,
-  pick: css`
-    cursor: pointer;
-    flex: none;
-    color: ${cssVar.colorTextQuaternary};
-
-    &[data-picked='true'] {
-      color: ${cssVar.colorPrimary};
-    }
-
-    &[data-disabled='true'] {
-      cursor: not-allowed;
-    }
-  `,
   row: css`
-    padding-block: 8px;
+    padding-block: 6px;
     padding-inline: 4px;
     border-radius: ${cssVar.borderRadius};
 
@@ -55,17 +44,71 @@ const styles = createStaticStyles(({ css }) => ({
 
 type Account = Awaited<ReturnType<typeof agentQuotaService.listAccounts>>[number];
 type Binding = Awaited<ReturnType<typeof agentQuotaService.listBindings>>[number];
-type Window = Awaited<ReturnType<typeof agentQuotaService.getWindows>>[number];
+type QuotaWindow = Awaited<ReturnType<typeof agentQuotaService.getWindows>>[number];
 
 const clampPercent = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
 
-const weeklyLeftOf = (windows: Window[]): number | undefined => {
+const weeklyLeftOf = (windows: QuotaWindow[]): number | undefined => {
   const wk = windows.find((w) => w.limitKind === 'weekly_all');
   if (!wk) return undefined;
   const used = wk.lastUtilization ?? wk.peakUtilization;
   return used == null ? undefined : clampPercent(100 - used);
 };
 
+const accountName = (a: Account) => a.label || a.email || a.externalAccountId;
+
+// ── edit-account sub-modal ───────────────────────────────────────────────────
+interface EditFormRef {
+  getLabel: () => string;
+}
+const EditAccountForm = ({
+  ref,
+  account,
+}: { account: Account } & { ref?: React.RefObject<EditFormRef | null> }) => {
+  const { t } = useTranslation('chat');
+  const [label, setLabel] = useState(account.label ?? '');
+  useImperativeHandle(ref, () => ({ getLabel: () => label }), [label]);
+  return (
+    <Flexbox gap={6}>
+      <Text className={styles.hint}>{t('heteroAgent.claudeQuota.manage.labelField')}</Text>
+      <Input
+        placeholder={account.email || t('heteroAgent.claudeQuota.manage.labelPlaceholder')}
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+      />
+    </Flexbox>
+  );
+};
+EditAccountForm.displayName = 'EditAccountForm';
+
+const openEditAccount = (account: Account, onSaved: () => void) => {
+  const ref: { current: EditFormRef | null } = { current: null };
+  const modal = createModal({
+    content: <EditAccountForm account={account} ref={ref} />,
+    footer: (
+      <Flexbox horizontal gap={8} justify={'flex-end'} style={{ width: '100%' }}>
+        <Button onClick={() => modal.close()}>{i18nT('cancel', { ns: 'common' })}</Button>
+        <Button
+          type={'primary'}
+          onClick={async () => {
+            await agentQuotaService.updateAccount(account.id, {
+              label: ref.current?.getLabel().trim() || undefined,
+            });
+            modal.close();
+            onSaved();
+          }}
+        >
+          {i18nT('save', { ns: 'common' })}
+        </Button>
+      </Flexbox>
+    ),
+    title: i18nT('heteroAgent.claudeQuota.manage.editTitle', { ns: 'chat' }),
+    width: 400,
+  });
+  modal.open();
+};
+
+// ── account-pool manager ─────────────────────────────────────────────────────
 const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
   const { t } = useTranslation('chat');
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -84,14 +127,13 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
 
     const entries = await Promise.all(
       accs.map(async (a) => {
-        const w = await agentQuotaService.getWindows(a.id).catch(() => [] as Window[]);
+        const w = await agentQuotaService.getWindows(a.id).catch(() => [] as QuotaWindow[]);
         return [a.id, weeklyLeftOf(w)] as const;
       }),
     );
     setWeeklyById(Object.fromEntries(entries));
 
-    const hasPinned = binds.some((b) => b.role === 'pinned');
-    if (hasPinned) setAutoPickId(null);
+    if (binds.some((b) => b.role === 'pinned')) setAutoPickId(null);
     else {
       const pick = await agentQuotaService.selectAccountForAgent(agentId).catch(() => null);
       setAutoPickId(pick?.accountId ?? null);
@@ -111,7 +153,7 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
     [bindings],
   );
   const pinnedId = bindings.find((b) => b.role === 'pinned')?.accountId;
-  const mode: 'auto' | 'manual' = pinnedId ? 'manual' : 'auto';
+  const selected = pinnedId ?? 'auto';
 
   const run = useCallback(
     async (fn: () => Promise<unknown>) => {
@@ -126,32 +168,19 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
     [load],
   );
 
-  // pin an account (binds to the pool first if it isn't a member yet)
-  const pin = useCallback(
-    (accountId: string) =>
+  const select = useCallback(
+    (value: string) =>
       run(async () => {
-        if (!bindings.some((b) => b.accountId === accountId)) {
-          await agentQuotaService.bindAccount(agentId, accountId, 'pool');
+        if (value === 'auto') {
+          if (pinnedId) await agentQuotaService.bindAccount(agentId, pinnedId, 'pool');
+          return;
         }
-        await agentQuotaService.switchAccount(agentId, accountId);
+        if (!bindings.some((b) => b.accountId === value)) {
+          await agentQuotaService.bindAccount(agentId, value, 'pool');
+        }
+        await agentQuotaService.switchAccount(agentId, value);
       }),
-    [agentId, bindings, run],
-  );
-
-  const setMode = useCallback(
-    (next: 'auto' | 'manual') => {
-      if (next === mode) return;
-      if (next === 'auto') {
-        // drop the pin → everyone in the pool is balanced
-        if (pinnedId) void run(() => agentQuotaService.bindAccount(agentId, pinnedId, 'pool'));
-      } else {
-        // need one pinned: prefer the current auto pick, else first in-rotation account
-        const target =
-          autoPickId ?? bindings.find((b) => b.role === 'pool')?.accountId ?? accounts[0]?.id;
-        if (target) void pin(target);
-      }
-    },
-    [accounts, agentId, autoPickId, bindings, mode, pin, pinnedId, run],
+    [agentId, bindings, pinnedId, run],
   );
 
   const setRotation = useCallback(
@@ -174,48 +203,50 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
   const autoAccount = accounts.find((a) => a.id === autoPickId);
 
   return (
-    <Flexbox gap={12}>
-      <Flexbox gap={4}>
-        <Segmented
-          block
-          disabled={busy}
-          value={mode}
-          options={[
-            { label: t('heteroAgent.claudeQuota.manage.modeAuto'), value: 'auto' },
-            { label: t('heteroAgent.claudeQuota.manage.modeManual'), value: 'manual' },
-          ]}
-          onChange={(v) => setMode(v as 'auto' | 'manual')}
-        />
-        <Text className={styles.hint}>
-          {mode === 'auto'
-            ? t('heteroAgent.claudeQuota.manage.modeAutoHint')
-            : t('heteroAgent.claudeQuota.manage.modeManualHint')}
-        </Text>
-      </Flexbox>
-
-      {mode === 'auto' && (
-        <Flexbox horizontal align={'center'} className={styles.banner} gap={6}>
-          <Icon icon={ZapIcon} size={14} />
-          {autoAccount
-            ? t('heteroAgent.claudeQuota.manage.autoRoutingTo', {
-                account: autoAccount.label || autoAccount.email || autoAccount.externalAccountId,
-              })
-            : t('heteroAgent.claudeQuota.manage.autoNoAccount')}
-        </Flexbox>
-      )}
-
+    <Radio.Group
+      style={{ width: '100%' }}
+      value={selected}
+      onChange={(e) => void select(e.target.value as string)}
+    >
       <Flexbox gap={2}>
-        {accounts.length === 0 && (
-          <Text className={styles.hint}>{t('heteroAgent.claudeQuota.manage.empty')}</Text>
-        )}
+        {/* Auto balance is the first option in the pool, not a separate toggle */}
+        <Flexbox className={styles.row} gap={4}>
+          <Radio disabled={busy} value={'auto'}>
+            <Text style={{ fontSize: 13 }}>{t('heteroAgent.claudeQuota.manage.modeAuto')}</Text>
+          </Radio>
+          {selected === 'auto' && (
+            <Flexbox horizontal align={'center'} className={styles.routing} gap={6}>
+              <Icon icon={ZapIcon} size={14} />
+              {autoAccount
+                ? t('heteroAgent.claudeQuota.manage.autoRoutingTo', {
+                    account: accountName(autoAccount),
+                  })
+                : t('heteroAgent.claudeQuota.manage.autoNoAccount')}
+            </Flexbox>
+          )}
+        </Flexbox>
+
         {accounts.map((a) => {
           const role = roleOf(a.id);
           const inRotation = role === 'pinned' || role === 'pool';
-          const isPinned = role === 'pinned';
-          const isAutoPick = mode === 'auto' && a.id === autoPickId;
-          const picked = isPinned || isAutoPick;
           const weekly = weeklyById[a.id];
-          const canPick = mode === 'manual' && inRotation && !busy;
+          const items = [
+            {
+              icon: <Icon icon={PencilIcon} />,
+              key: 'edit',
+              label: t('heteroAgent.claudeQuota.manage.edit'),
+              onClick: () => openEditAccount(a, () => void load()),
+            },
+            { type: 'divider' as const },
+            {
+              danger: true,
+              disabled: !bindingOf(a.id),
+              icon: <Icon icon={Trash2Icon} />,
+              key: 'remove',
+              label: t('heteroAgent.claudeQuota.manage.remove'),
+              onClick: () => void remove(a.id),
+            },
+          ];
 
           return (
             <Flexbox
@@ -223,22 +254,14 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
               align={'center'}
               className={styles.row}
               data-off={!inRotation}
-              gap={10}
+              gap={8}
               key={a.id}
             >
-              <Icon
-                className={styles.pick}
-                data-disabled={!canPick}
-                data-picked={picked}
-                icon={picked ? CircleDotIcon : CircleIcon}
-                size={18}
-                onClick={canPick ? () => void pin(a.id) : undefined}
-              />
-
+              <Radio disabled={busy || !inRotation} value={a.id} />
               <Flexbox flex={1} gap={0} style={{ minWidth: 0 }}>
                 <Flexbox horizontal align={'center'} gap={6} style={{ minWidth: 0 }}>
                   <Text ellipsis style={{ fontSize: 13 }}>
-                    {a.label || a.email || a.externalAccountId}
+                    {accountName(a)}
                   </Text>
                   {a.planTier && (
                     <Text style={{ flex: 'none', fontSize: 12 }} type={'secondary'}>
@@ -256,34 +279,32 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
                         : t('heteroAgent.claudeQuota.manage.weeklyLeft', { percent: weekly })}
                 </Text>
               </Flexbox>
-
-              {picked && (
-                <Text style={{ flex: 'none', fontSize: 12 }} type={'secondary'}>
-                  {t('heteroAgent.claudeQuota.accountActive')}
-                </Text>
-              )}
               <Switch
                 checked={inRotation}
                 disabled={busy}
                 size={'small'}
                 onChange={(v) => void setRotation(a.id, v)}
               />
-              {bindingOf(a.id) && (
+              <DropdownMenu items={items} placement={'bottomRight'}>
                 <ActionIcon
-                  disabled={busy}
-                  icon={Trash2Icon}
+                  icon={MoreHorizontalIcon}
                   size={'small'}
-                  title={t('heteroAgent.claudeQuota.manage.remove')}
-                  onClick={() => void remove(a.id)}
+                  title={t('heteroAgent.claudeQuota.manage.more')}
                 />
-              )}
+              </DropdownMenu>
             </Flexbox>
           );
         })}
-      </Flexbox>
 
-      <Text className={styles.hint}>{t('heteroAgent.claudeQuota.manage.addHint')}</Text>
-    </Flexbox>
+        {accounts.length === 0 && (
+          <Text className={styles.hint}>{t('heteroAgent.claudeQuota.manage.empty')}</Text>
+        )}
+
+        <Text className={styles.hint} style={{ marginBlockStart: 4 }}>
+          {t('heteroAgent.claudeQuota.manage.addHint')}
+        </Text>
+      </Flexbox>
+    </Radio.Group>
   );
 });
 
