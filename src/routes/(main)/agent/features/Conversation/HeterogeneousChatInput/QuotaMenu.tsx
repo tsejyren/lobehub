@@ -53,7 +53,7 @@ const styles = createStaticStyles(({ css }) => ({
     background: ${cssVar.colorWarningBg};
   `,
   header: css`
-    padding-block-end: 8px;
+    padding-block-end: 6px;
     border-block-end: 1px solid ${cssVar.colorBorderSecondary};
   `,
   popover: css`
@@ -131,6 +131,10 @@ const styles = createStaticStyles(({ css }) => ({
   `,
   window: css`
     min-width: 0;
+  `,
+  windowExhausted: css`
+    /* nothing to act on until reset → grey the whole row out */
+    opacity: 0.45;
   `,
   windowLabel: css`
     flex: none;
@@ -428,7 +432,9 @@ const QuotaMenu = <S extends QuotaSnapshotBase>({
 
     const leftPercent = clampPercent(100 - window.usedPercent);
     const resetShort = window.resetsAt ? formatDuration(window.resetsAt - now) : undefined;
-    const lowQuota = isLowQuota(leftPercent);
+    const exhausted = leftPercent === 0;
+    // Exhausted reads as "nothing to do until reset" → grey it out, not alarm-orange.
+    const lowQuota = !exhausted && isLowQuota(leftPercent);
 
     // One compact row per window: label · bar · NN% · short reset. The bar fill
     // already reads as "remaining", so the percent stands alone without "left".
@@ -436,14 +442,9 @@ const QuotaMenu = <S extends QuotaSnapshotBase>({
       <Flexbox
         horizontal
         align={'center'}
-        className={styles.window}
+        className={cx(styles.window, exhausted && styles.windowExhausted)}
         gap={8}
         key={key}
-        title={
-          leftPercent === 0
-            ? t('heteroAgent.quota.exhausted')
-            : t('heteroAgent.quota.left', { percent: leftPercent })
-        }
       >
         <Text ellipsis className={styles.windowLabel} style={{ fontSize: 12 }}>
           {label}
@@ -459,7 +460,7 @@ const QuotaMenu = <S extends QuotaSnapshotBase>({
           className={cx(styles.value, lowQuota && styles.valueWarning)}
           style={{ fontSize: 12 }}
         >
-          {leftPercent}%
+          {exhausted ? t('heteroAgent.quota.exhausted') : `${leftPercent}%`}
         </Text>
         {resetShort && (
           <Text className={styles.resetShort} style={{ fontSize: 12 }} type="secondary">
@@ -472,11 +473,19 @@ const QuotaMenu = <S extends QuotaSnapshotBase>({
 
   const content = (
     <Flexbox className={styles.popover} gap={10} style={{ width: contentWidth }}>
-      <Flexbox horizontal align={'center'} className={styles.header} justify={'space-between'}>
-        <Flexbox gap={2}>
-          <Text strong>{title}</Text>
+      <Flexbox
+        horizontal
+        align={'center'}
+        className={styles.header}
+        gap={8}
+        justify={'space-between'}
+      >
+        <Flexbox horizontal align={'baseline'} gap={6} style={{ minWidth: 0 }}>
+          <Text strong style={{ fontSize: 13 }}>
+            {title}
+          </Text>
           {quota?.updatedAt && (
-            <Text style={{ fontSize: 12 }} type="secondary">
+            <Text ellipsis style={{ fontSize: 11 }} type="secondary">
               {formatUpdatedAt(quota.updatedAt)}
             </Text>
           )}
