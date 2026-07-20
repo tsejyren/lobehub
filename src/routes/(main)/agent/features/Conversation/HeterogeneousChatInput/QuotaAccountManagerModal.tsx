@@ -5,13 +5,25 @@ import { Button, createModal, Switch } from '@lobehub/ui/base-ui';
 import { Radio } from 'antd';
 import { createStaticStyles, cssVar } from 'antd-style';
 import { t as i18nT } from 'i18next';
-import { MoreHorizontalIcon, PencilIcon, Trash2Icon, ZapIcon } from 'lucide-react';
-import { memo, useCallback, useEffect, useImperativeHandle, useState } from 'react';
+import {
+  CheckIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  Trash2Icon,
+  XIcon,
+  ZapIcon,
+} from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { agentQuotaService } from '@/services/agentQuota';
 
 const styles = createStaticStyles(({ css }) => ({
+  footer: css`
+    margin-block-start: 4px;
+    padding-block-start: 10px;
+    border-block-start: 1px solid ${cssVar.colorBorderSecondary};
+  `,
   hint: css`
     font-size: 12px;
     color: ${cssVar.colorTextTertiary};
@@ -46,6 +58,8 @@ type Account = Awaited<ReturnType<typeof agentQuotaService.listAccounts>>[number
 type Binding = Awaited<ReturnType<typeof agentQuotaService.listBindings>>[number];
 type QuotaWindow = Awaited<ReturnType<typeof agentQuotaService.getWindows>>[number];
 
+const AUTO = 'auto';
+
 const clampPercent = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
 
 const weeklyLeftOf = (windows: QuotaWindow[]): number | undefined => {
@@ -57,65 +71,17 @@ const weeklyLeftOf = (windows: QuotaWindow[]): number | undefined => {
 
 const accountName = (a: Account) => a.label || a.email || a.externalAccountId;
 
-// ── edit-account sub-modal ───────────────────────────────────────────────────
-interface EditFormRef {
-  getLabel: () => string;
-}
-const EditAccountForm = ({
-  ref,
-  account,
-}: { account: Account } & { ref?: React.RefObject<EditFormRef | null> }) => {
-  const { t } = useTranslation('chat');
-  const [label, setLabel] = useState(account.label ?? '');
-  useImperativeHandle(ref, () => ({ getLabel: () => label }), [label]);
-  return (
-    <Flexbox gap={6}>
-      <Text className={styles.hint}>{t('heteroAgent.claudeQuota.manage.labelField')}</Text>
-      <Input
-        placeholder={account.email || t('heteroAgent.claudeQuota.manage.labelPlaceholder')}
-        value={label}
-        onChange={(e) => setLabel(e.target.value)}
-      />
-    </Flexbox>
-  );
-};
-EditAccountForm.displayName = 'EditAccountForm';
-
-const openEditAccount = (account: Account, onSaved: () => void) => {
-  const ref: { current: EditFormRef | null } = { current: null };
-  const modal = createModal({
-    content: <EditAccountForm account={account} ref={ref} />,
-    footer: (
-      <Flexbox horizontal gap={8} justify={'flex-end'} style={{ width: '100%' }}>
-        <Button onClick={() => modal.close()}>{i18nT('cancel', { ns: 'common' })}</Button>
-        <Button
-          type={'primary'}
-          onClick={async () => {
-            await agentQuotaService.updateAccount(account.id, {
-              label: ref.current?.getLabel().trim() || undefined,
-            });
-            modal.close();
-            onSaved();
-          }}
-        >
-          {i18nT('save', { ns: 'common' })}
-        </Button>
-      </Flexbox>
-    ),
-    title: i18nT('heteroAgent.claudeQuota.manage.editTitle', { ns: 'chat' }),
-    width: 400,
-  });
-  modal.open();
-};
-
-// ── account-pool manager ─────────────────────────────────────────────────────
 const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
   const { t } = useTranslation('chat');
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [bindings, setBindings] = useState<Binding[]>([]);
   const [weeklyById, setWeeklyById] = useState<Record<string, number | undefined>>({});
-  const [autoPickId, setAutoPickId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Staged account selection — applied only when the user confirms.
+  const [pending, setPending] = useState<string | null>(null);
+  // Inline rename state (no nested modal).
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editLabel, setEditLabel] = useState('');
 
   const load = useCallback(async () => {
     const [accs, binds] = await Promise.all([
@@ -132,12 +98,6 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
       }),
     );
     setWeeklyById(Object.fromEntries(entries));
-
-    if (binds.some((b) => b.role === 'pinned')) setAutoPickId(null);
-    else {
-      const pick = await agentQuotaService.selectAccountForAgent(agentId).catch(() => null);
-      setAutoPickId(pick?.accountId ?? null);
-    }
   }, [agentId]);
 
   useEffect(() => {
@@ -152,8 +112,18 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
     (accountId: string) => bindings.find((b) => b.accountId === accountId),
     [bindings],
   );
+  const inRotation = useCallback(
+    (accountId: string) => {
+      const r = roleOf(accountId);
+      return r === 'pinned' || r === 'pool';
+    },
+    [roleOf],
+  );
+
   const pinnedId = bindings.find((b) => b.role === 'pinned')?.accountId;
-  const selected = pinnedId ?? 'auto';
+  const current = pinnedId ?? AUTO;
+  const selected = pending ?? current;
+  const dirty = pending !== null && pending !== current;
 
   const run = useCallback(
     async (fn: () => Promise<unknown>) => {
@@ -168,26 +138,35 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
     [load],
   );
 
-  const select = useCallback(
-    (value: string) =>
+  // Preview which account Auto would route to (most weekly headroom in the pool).
+  const routeId = useMemo(() => {
+    if (selected !== AUTO) return null;
+    const pool = accounts.filter((a) => inRotation(a.id));
+    if (pool.length === 0) return null;
+    return [...pool].sort((a, b) => (weeklyById[b.id] ?? 100) - (weeklyById[a.id] ?? 100))[0].id;
+  }, [selected, accounts, inRotation, weeklyById]);
+  const routeAccount = accounts.find((a) => a.id === routeId);
+
+  const applySelection = useCallback(
+    () =>
       run(async () => {
-        if (value === 'auto') {
+        const value = pending;
+        if (value === null) return;
+        if (value === AUTO) {
           if (pinnedId) await agentQuotaService.bindAccount(agentId, pinnedId, 'pool');
-          return;
+        } else {
+          if (!bindings.some((b) => b.accountId === value)) {
+            await agentQuotaService.bindAccount(agentId, value, 'pool');
+          }
+          await agentQuotaService.switchAccount(agentId, value);
         }
-        if (!bindings.some((b) => b.accountId === value)) {
-          await agentQuotaService.bindAccount(agentId, value, 'pool');
-        }
-        await agentQuotaService.switchAccount(agentId, value);
-      }),
-    [agentId, bindings, pinnedId, run],
+      }).then(() => setPending(null)),
+    [agentId, bindings, pending, pinnedId, run],
   );
 
   const setRotation = useCallback(
-    (accountId: string, inRotation: boolean) =>
-      run(() =>
-        agentQuotaService.bindAccount(agentId, accountId, inRotation ? 'pool' : 'disabled'),
-      ),
+    (accountId: string, next: boolean) =>
+      run(() => agentQuotaService.bindAccount(agentId, accountId, next ? 'pool' : 'disabled')),
     [agentId, run],
   );
 
@@ -195,31 +174,43 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
     (accountId: string) => {
       const b = bindingOf(accountId);
       if (!b) return;
+      // Removing the account currently staged for switch cancels the stage.
+      if (pending === accountId) setPending(null);
       return run(() => agentQuotaService.unbindAccount(b.id));
     },
-    [bindingOf, run],
+    [bindingOf, pending, run],
   );
 
-  const autoAccount = accounts.find((a) => a.id === autoPickId);
+  const startEdit = useCallback((a: Account) => {
+    setEditingId(a.id);
+    setEditLabel(a.label ?? '');
+  }, []);
+  const saveEdit = useCallback(
+    (accountId: string) =>
+      run(() =>
+        agentQuotaService.updateAccount(accountId, { label: editLabel.trim() || undefined }),
+      ).then(() => setEditingId(null)),
+    [editLabel, run],
+  );
 
   return (
-    <Radio.Group
-      style={{ width: '100%' }}
-      value={selected}
-      onChange={(e) => void select(e.target.value as string)}
-    >
-      <Flexbox gap={2}>
+    <Flexbox gap={2}>
+      <Radio.Group
+        style={{ width: '100%' }}
+        value={selected}
+        onChange={(e) => setPending(e.target.value as string)}
+      >
         {/* Auto balance is the first option in the pool, not a separate toggle */}
         <Flexbox className={styles.row} gap={4}>
-          <Radio disabled={busy} value={'auto'}>
+          <Radio disabled={busy} value={AUTO}>
             <Text style={{ fontSize: 13 }}>{t('heteroAgent.claudeQuota.manage.modeAuto')}</Text>
           </Radio>
-          {selected === 'auto' && (
+          {selected === AUTO && (
             <Flexbox horizontal align={'center'} className={styles.routing} gap={6}>
               <Icon icon={ZapIcon} size={14} />
-              {autoAccount
+              {routeAccount
                 ? t('heteroAgent.claudeQuota.manage.autoRoutingTo', {
-                    account: accountName(autoAccount),
+                    account: accountName(routeAccount),
                   })
                 : t('heteroAgent.claudeQuota.manage.autoNoAccount')}
             </Flexbox>
@@ -227,15 +218,15 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
         </Flexbox>
 
         {accounts.map((a) => {
-          const role = roleOf(a.id);
-          const inRotation = role === 'pinned' || role === 'pool';
+          const rotate = inRotation(a.id);
           const weekly = weeklyById[a.id];
-          const items = [
+          const isEditing = editingId === a.id;
+          const menuItems = [
             {
               icon: <Icon icon={PencilIcon} />,
               key: 'edit',
               label: t('heteroAgent.claudeQuota.manage.edit'),
-              onClick: () => openEditAccount(a, () => void load()),
+              onClick: () => startEdit(a),
             },
             { type: 'divider' as const },
             {
@@ -253,58 +244,92 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
               horizontal
               align={'center'}
               className={styles.row}
-              data-off={!inRotation}
+              data-off={!rotate}
               gap={8}
               key={a.id}
             >
-              <Radio disabled={busy || !inRotation} value={a.id} />
-              <Flexbox flex={1} gap={0} style={{ minWidth: 0 }}>
-                <Flexbox horizontal align={'center'} gap={6} style={{ minWidth: 0 }}>
-                  <Text ellipsis style={{ fontSize: 13 }}>
-                    {accountName(a)}
-                  </Text>
-                  {a.planTier && (
-                    <Text style={{ flex: 'none', fontSize: 12 }} type={'secondary'}>
-                      {a.planTier}
+              <Radio disabled={busy || !rotate || isEditing} value={a.id} />
+              {isEditing ? (
+                <>
+                  <Input
+                    autoFocus
+                    placeholder={a.email || t('heteroAgent.claudeQuota.manage.labelPlaceholder')}
+                    size={'small'}
+                    style={{ flex: 1 }}
+                    value={editLabel}
+                    onChange={(e) => setEditLabel(e.target.value)}
+                    onPressEnter={() => void saveEdit(a.id)}
+                  />
+                  <ActionIcon
+                    disabled={busy}
+                    icon={CheckIcon}
+                    size={'small'}
+                    onClick={() => void saveEdit(a.id)}
+                  />
+                  <ActionIcon icon={XIcon} size={'small'} onClick={() => setEditingId(null)} />
+                </>
+              ) : (
+                <>
+                  <Flexbox flex={1} gap={0} style={{ minWidth: 0 }}>
+                    <Flexbox horizontal align={'center'} gap={6} style={{ minWidth: 0 }}>
+                      <Text ellipsis style={{ fontSize: 13 }}>
+                        {accountName(a)}
+                      </Text>
+                      {a.planTier && (
+                        <Text style={{ flex: 'none', fontSize: 12 }} type={'secondary'}>
+                          {a.planTier}
+                        </Text>
+                      )}
+                    </Flexbox>
+                    <Text style={{ fontSize: 12 }} type={'secondary'}>
+                      {!rotate
+                        ? t('heteroAgent.claudeQuota.manage.disabled')
+                        : weekly == null
+                          ? '—'
+                          : weekly === 0
+                            ? t('heteroAgent.claudeQuota.manage.exhausted')
+                            : t('heteroAgent.claudeQuota.manage.weeklyLeft', { percent: weekly })}
                     </Text>
-                  )}
-                </Flexbox>
-                <Text style={{ fontSize: 12 }} type={'secondary'}>
-                  {!inRotation
-                    ? t('heteroAgent.claudeQuota.manage.disabled')
-                    : weekly == null
-                      ? '—'
-                      : weekly === 0
-                        ? t('heteroAgent.claudeQuota.manage.exhausted')
-                        : t('heteroAgent.claudeQuota.manage.weeklyLeft', { percent: weekly })}
-                </Text>
-              </Flexbox>
-              <Switch
-                checked={inRotation}
-                disabled={busy}
-                size={'small'}
-                onChange={(v) => void setRotation(a.id, v)}
-              />
-              <DropdownMenu items={items} placement={'bottomRight'}>
-                <ActionIcon
-                  icon={MoreHorizontalIcon}
-                  size={'small'}
-                  title={t('heteroAgent.claudeQuota.manage.more')}
-                />
-              </DropdownMenu>
+                  </Flexbox>
+                  <Switch
+                    checked={rotate}
+                    disabled={busy}
+                    size={'small'}
+                    onChange={(v) => void setRotation(a.id, v)}
+                  />
+                  <DropdownMenu items={menuItems} placement={'bottomRight'}>
+                    <ActionIcon
+                      icon={MoreHorizontalIcon}
+                      size={'small'}
+                      title={t('heteroAgent.claudeQuota.manage.more')}
+                    />
+                  </DropdownMenu>
+                </>
+              )}
             </Flexbox>
           );
         })}
+      </Radio.Group>
 
-        {accounts.length === 0 && (
-          <Text className={styles.hint}>{t('heteroAgent.claudeQuota.manage.empty')}</Text>
-        )}
+      {accounts.length === 0 && (
+        <Text className={styles.hint}>{t('heteroAgent.claudeQuota.manage.empty')}</Text>
+      )}
 
+      {dirty ? (
+        <Flexbox horizontal className={styles.footer} gap={8} justify={'flex-end'}>
+          <Button disabled={busy} onClick={() => setPending(null)}>
+            {i18nT('cancel', { ns: 'common' })}
+          </Button>
+          <Button loading={busy} type={'primary'} onClick={() => void applySelection()}>
+            {t('heteroAgent.claudeQuota.manage.confirmSwitch')}
+          </Button>
+        </Flexbox>
+      ) : (
         <Text className={styles.hint} style={{ marginBlockStart: 4 }}>
           {t('heteroAgent.claudeQuota.manage.addHint')}
         </Text>
-      </Flexbox>
-    </Radio.Group>
+      )}
+    </Flexbox>
   );
 });
 

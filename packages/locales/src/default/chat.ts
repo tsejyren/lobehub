@@ -285,6 +285,7 @@ export default {
     'Sign in to the Claude Code CLI and the account shows up here automatically.',
   'heteroAgent.claudeQuota.manage.autoNoAccount': 'No eligible account — enable one below.',
   'heteroAgent.claudeQuota.manage.autoRoutingTo': 'Now routing to {{account}}',
+  'heteroAgent.claudeQuota.manage.confirmSwitch': 'Confirm switch',
   'heteroAgent.claudeQuota.manage.disable': 'Remove from rotation',
   'heteroAgent.claudeQuota.manage.disabled': 'Disabled',
   'heteroAgent.claudeQuota.manage.edit': 'Edit',
