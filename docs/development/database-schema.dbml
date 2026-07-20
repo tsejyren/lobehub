@@ -414,6 +414,7 @@ table agent_account_bindings {
     agent_id [name: 'agent_account_bindings_agent_id_idx']
     account_id [name: 'agent_account_bindings_account_id_idx']
     user_id [name: 'agent_account_bindings_user_id_idx']
+    workspace_id [name: 'agent_account_bindings_workspace_id_idx']
   }
 }
 
@@ -453,7 +454,8 @@ table agent_quota_calibrations {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   account_id uuid [not null]
   user_id text [not null]
-  limit_kind text [not null]
+  workspace_id text
+  limit_type text [not null]
   scope_key text [not null, default: '']
   capacity_usd "numeric(20, 6)" [not null]
   capacity_tokens_equivalent bigint
@@ -467,7 +469,8 @@ table agent_quota_calibrations {
   created_at "timestamp with time zone" [not null, default: `now()`]
 
   indexes {
-    (account_id, limit_kind, scope_key, calibrated_at) [name: 'agent_quota_calibrations_account_kind_scope_idx']
+    (account_id, limit_type, scope_key, calibrated_at) [name: 'agent_quota_calibrations_account_type_scope_idx']
+    workspace_id [name: 'agent_quota_calibrations_workspace_id_idx']
   }
 }
 
@@ -475,8 +478,9 @@ table agent_quota_snapshots {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   account_id uuid [not null]
   user_id text [not null]
+  workspace_id text
   device_id uuid
-  limit_kind text [not null]
+  limit_type text [not null]
   scope_key text [not null, default: '']
   resets_at "timestamp with time zone"
   utilization integer [not null]
@@ -487,9 +491,10 @@ table agent_quota_snapshots {
   created_at "timestamp with time zone" [not null, default: `now()`]
 
   indexes {
-    (account_id, limit_kind, scope_key, captured_at) [name: 'agent_quota_snapshots_account_kind_scope_idx']
+    (account_id, limit_type, scope_key, captured_at) [name: 'agent_quota_snapshots_account_type_scope_idx']
     (account_id, captured_at) [name: 'agent_quota_snapshots_account_captured_idx']
     resets_at [name: 'agent_quota_snapshots_resets_at_idx']
+    workspace_id [name: 'agent_quota_snapshots_workspace_id_idx']
   }
 }
 
@@ -497,6 +502,7 @@ table agent_quota_usage_ledger {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   account_id uuid
   user_id text [not null]
+  workspace_id text
   provider text [not null]
   model text
   occurred_at "timestamp with time zone" [not null]
@@ -520,6 +526,7 @@ table agent_quota_usage_ledger {
     (account_id, model, occurred_at) [name: 'agent_quota_usage_ledger_account_model_occurred_idx']
     message_id [name: 'agent_quota_usage_ledger_message_id_idx']
     operation_id [name: 'agent_quota_usage_ledger_operation_id_idx']
+    workspace_id [name: 'agent_quota_usage_ledger_workspace_id_idx']
     external_event_id [name: 'agent_quota_usage_ledger_external_event_unique', unique]
   }
 }
@@ -528,7 +535,8 @@ table agent_quota_windows {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   account_id uuid [not null]
   user_id text [not null]
-  limit_kind text [not null]
+  workspace_id text
+  limit_type text [not null]
   scope_key text [not null, default: '']
   resets_at "timestamp with time zone" [not null]
   window_start_at "timestamp with time zone" [not null]
@@ -547,9 +555,10 @@ table agent_quota_windows {
   updated_at "timestamp with time zone" [not null, default: `now()`]
 
   indexes {
-    (account_id, limit_kind, scope_key, resets_at) [name: 'agent_quota_windows_natural_key_unique', unique]
+    (account_id, limit_type, scope_key, resets_at) [name: 'agent_quota_windows_natural_key_unique', unique]
     (account_id, resets_at) [name: 'agent_quota_windows_account_resets_idx']
     user_id [name: 'agent_quota_windows_user_id_idx']
+    workspace_id [name: 'agent_quota_windows_workspace_id_idx']
   }
 }
 
