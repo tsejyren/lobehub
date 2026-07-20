@@ -164,6 +164,9 @@ const ClaudeCodeQuotaMenu = memo<ClaudeCodeQuotaMenuProps>(({ env }) => {
   const getErrorText = useCallback(
     (quota: ClaudeCodeQuotaSnapshot) => {
       if (isRateLimitError(quota)) return t('heteroAgent.claudeQuota.errorRateLimited');
+      // Never surface the raw fetch error (e.g. "fetch failed") — this branch only
+      // shows when there is no persisted data to fall back to.
+      return t('heteroAgent.claudeQuota.errorGeneric');
     },
     [t],
   );
