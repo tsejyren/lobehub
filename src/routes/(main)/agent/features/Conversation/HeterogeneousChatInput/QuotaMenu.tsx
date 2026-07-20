@@ -69,12 +69,17 @@ const styles = createStaticStyles(({ css }) => ({
   `,
   progressTrack: css`
     overflow: hidden;
+    flex: 1;
 
-    width: 100%;
+    min-width: 24px;
     height: 6px;
     border-radius: 999px;
 
     background: ${cssVar.colorFillQuaternary};
+  `,
+  resetShort: css`
+    flex: none;
+    white-space: nowrap;
   `,
   trigger: css`
     cursor: pointer;
@@ -117,10 +122,20 @@ const styles = createStaticStyles(({ css }) => ({
     background: ${cssVar.colorFillSecondary};
   `,
   value: css`
+    flex: none;
+    font-variant-numeric: tabular-nums;
     color: ${cssVar.colorText};
+  `,
+  valueWarning: css`
+    color: ${cssVar.colorWarningText};
   `,
   window: css`
     min-width: 0;
+  `,
+  windowLabel: css`
+    flex: none;
+    width: 84px;
+    color: ${cssVar.colorTextSecondary};
   `,
 }));
 
@@ -353,18 +368,6 @@ const QuotaMenu = <S extends QuotaSnapshotBase>({
     [t],
   );
 
-  const formatResetCountdown = useCallback(
-    (resetsAt: number | null | undefined) => {
-      if (!resetsAt) return;
-
-      const duration = formatDuration(resetsAt - now);
-      return duration
-        ? t('heteroAgent.quota.resetsIn', { duration })
-        : t('heteroAgent.quota.resetsSoon');
-    },
-    [formatDuration, now, t],
-  );
-
   const formatUpdatedAt = useCallback(
     (updatedAt: number) => {
       const duration = formatDuration(now - updatedAt);
@@ -424,12 +427,25 @@ const QuotaMenu = <S extends QuotaSnapshotBase>({
     if (!window) return null;
 
     const leftPercent = clampPercent(100 - window.usedPercent);
-    const resetLabel = formatResetCountdown(window.resetsAt);
+    const resetShort = window.resetsAt ? formatDuration(window.resetsAt - now) : undefined;
     const lowQuota = isLowQuota(leftPercent);
 
+    // One compact row per window: label · bar · NN% · short reset. The bar fill
+    // already reads as "remaining", so the percent stands alone without "left".
     return (
-      <Flexbox className={styles.window} gap={4} key={key}>
-        <Text strong style={{ fontSize: 12 }}>
+      <Flexbox
+        horizontal
+        align={'center'}
+        className={styles.window}
+        gap={8}
+        key={key}
+        title={
+          leftPercent === 0
+            ? t('heteroAgent.quota.exhausted')
+            : t('heteroAgent.quota.left', { percent: leftPercent })
+        }
+      >
+        <Text ellipsis className={styles.windowLabel} style={{ fontSize: 12 }}>
           {label}
         </Text>
         <div className={styles.progressTrack}>
@@ -439,18 +455,17 @@ const QuotaMenu = <S extends QuotaSnapshotBase>({
             style={{ width: `${leftPercent}%` }}
           />
         </div>
-        <Flexbox horizontal style={{ justifyContent: 'space-between' }}>
-          <Text className={styles.value} style={{ fontSize: 12 }}>
-            {leftPercent === 0
-              ? t('heteroAgent.quota.exhausted')
-              : t('heteroAgent.quota.left', { percent: leftPercent })}
+        <Text
+          className={cx(styles.value, lowQuota && styles.valueWarning)}
+          style={{ fontSize: 12 }}
+        >
+          {leftPercent}%
+        </Text>
+        {resetShort && (
+          <Text className={styles.resetShort} style={{ fontSize: 12 }} type="secondary">
+            {resetShort}
           </Text>
-          {resetLabel && (
-            <Text style={{ fontSize: 12 }} type="secondary">
-              {resetLabel}
-            </Text>
-          )}
-        </Flexbox>
+        )}
       </Flexbox>
     );
   };

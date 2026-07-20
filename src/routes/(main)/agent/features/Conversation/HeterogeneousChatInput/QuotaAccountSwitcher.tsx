@@ -80,33 +80,36 @@ const QuotaAccountSwitcher = memo<{
   if (accounts.length === 0) return null;
 
   return (
-    <Flexbox className={placement === 'top' ? styles.top : styles.bottom} gap={6}>
-      <Text strong style={{ fontSize: 12 }}>
-        {t('heteroAgent.claudeQuota.accounts')}
-      </Text>
+    <Flexbox className={placement === 'top' ? styles.top : styles.bottom} gap={4}>
       {accounts.map((a) => {
         const active = a.id === pinnedId;
         return (
-          <Flexbox horizontal align="center" justify="space-between" key={a.id}>
-            <Flexbox gap={0}>
-              <Text style={{ fontSize: 12 }}>{a.label || a.email || a.externalAccountId}</Text>
+          <Flexbox horizontal align="center" gap={8} justify="space-between" key={a.id}>
+            <Flexbox horizontal align="center" gap={6} style={{ minWidth: 0 }}>
+              <Text ellipsis style={{ fontSize: 12 }}>
+                {a.label || a.email || a.externalAccountId}
+              </Text>
               {a.planTier && (
-                <Text style={{ fontSize: 11 }} type="secondary">
+                <Text style={{ flex: 'none', fontSize: 12 }} type="secondary">
                   {a.planTier}
-                  {a.rateLimitTier ? ` · ${a.rateLimitTier}` : ''}
                 </Text>
               )}
             </Flexbox>
-            <Button
-              disabled={busy || active}
-              size="small"
-              type={active ? 'default' : 'primary'}
-              onClick={() => void handleSwitch(a.id)}
-            >
-              {active
-                ? t('heteroAgent.claudeQuota.accountActive')
-                : t('heteroAgent.claudeQuota.accountSwitch')}
-            </Button>
+            {active ? (
+              <Text style={{ flex: 'none', fontSize: 12 }} type="secondary">
+                {t('heteroAgent.claudeQuota.accountActive')}
+              </Text>
+            ) : (
+              <Button
+                disabled={busy}
+                size="small"
+                style={{ flex: 'none' }}
+                type="primary"
+                onClick={() => void handleSwitch(a.id)}
+              >
+                {t('heteroAgent.claudeQuota.accountSwitch')}
+              </Button>
+            )}
           </Flexbox>
         );
       })}
