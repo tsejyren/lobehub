@@ -281,15 +281,15 @@ const QuotaAccountManager = memo<{ agentId: string }>(({ agentId }) => {
                         </Text>
                       )}
                     </Flexbox>
-                    <Text style={{ fontSize: 12 }} type={'secondary'}>
-                      {!rotate
-                        ? t('heteroAgent.claudeQuota.manage.disabled')
-                        : weekly == null
-                          ? '—'
-                          : weekly === 0
-                            ? t('heteroAgent.claudeQuota.manage.exhausted')
-                            : t('heteroAgent.claudeQuota.manage.weeklyLeft', { percent: weekly })}
-                    </Text>
+                    {/* Only a real quota reading gets a subline; a disabled row is
+                        conveyed by the dimmed state, and no-data shows nothing. */}
+                    {rotate && weekly != null && (
+                      <Text style={{ fontSize: 12 }} type={'secondary'}>
+                        {weekly === 0
+                          ? t('heteroAgent.claudeQuota.manage.exhausted')
+                          : t('heteroAgent.claudeQuota.manage.weeklyLeft', { percent: weekly })}
+                      </Text>
+                    )}
                   </Flexbox>
                   <Switch
                     checked={rotate}
