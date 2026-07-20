@@ -186,6 +186,8 @@ interface QuotaMenuProps<S extends QuotaSnapshotBase> {
   /** Extra agent-specific data (beyond windows) that makes the body worth rendering. */
   hasExtraData?: (quota: S) => boolean;
   renderFooter?: (quota: S, helpers: QuotaMenuHelpers<S>) => ReactNode;
+  /** Agent-specific content rendered above the quota windows (e.g. account switcher). */
+  renderHeader?: (quota: S, helpers: QuotaMenuHelpers<S>) => ReactNode;
   sourceKey?: string;
   title: string;
   tooltip: string;
@@ -210,6 +212,7 @@ const QuotaMenu = <S extends QuotaSnapshotBase>({
   getWindows,
   hasExtraData,
   renderFooter,
+  renderHeader,
   sourceKey = 'default',
   title,
   tooltip,
@@ -489,6 +492,7 @@ const QuotaMenu = <S extends QuotaSnapshotBase>({
         </div>
       ) : hasQuotaData ? (
         <>
+          {quota && renderHeader?.(quota, { applyQuota, formatDuration, now })}
           <Flexbox gap={10}>{windows.map((item) => renderQuotaWindow(item))}</Flexbox>
           {quota && renderFooter?.(quota, { applyQuota, formatDuration, now })}
           {refreshErrorText && <div className={styles.refreshNotice}>{refreshErrorText}</div>}

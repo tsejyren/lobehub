@@ -11,9 +11,15 @@ import { useAgentId } from '@/features/ChatInput/hooks/useAgentId';
 import { agentQuotaService } from '@/services/agentQuota';
 
 const styles = createStaticStyles(({ css }) => ({
-  root: css`
+  // Divider sits on the side facing the quota windows: below when the switcher
+  // is on top of the panel, above when it trails the windows.
+  bottom: css`
     padding-block-start: 8px;
     border-block-start: 1px solid ${cssVar.colorBorderSecondary};
+  `,
+  top: css`
+    padding-block-end: 8px;
+    border-block-end: 1px solid ${cssVar.colorBorderSecondary};
   `,
 }));
 
@@ -21,11 +27,15 @@ type Account = Awaited<ReturnType<typeof agentQuotaService.listAccounts>>[number
 type Binding = Awaited<ReturnType<typeof agentQuotaService.listBindings>>[number];
 
 /**
- * Footer of the Claude Code quota panel: fossilizes the live snapshot into the
- * DB, then lists the persisted provider accounts and lets the user switch
- * (pin) which account the current agent runs on.
+ * Account section of the Claude Code quota panel: lists the persisted provider
+ * accounts and lets the user switch (pin) which account the current agent runs
+ * on. Rendered above the quota windows (`placement="top"`) so the account —
+ * the thing the user acts on — reads first.
  */
-const QuotaAccountSwitcher = memo<{ snapshot: ClaudeCodeQuotaSnapshot }>(({ snapshot }) => {
+const QuotaAccountSwitcher = memo<{
+  placement?: 'top' | 'bottom';
+  snapshot: ClaudeCodeQuotaSnapshot;
+}>(({ snapshot, placement = 'top' }) => {
   const { t } = useTranslation('chat');
   const agentId = useAgentId();
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -70,7 +80,7 @@ const QuotaAccountSwitcher = memo<{ snapshot: ClaudeCodeQuotaSnapshot }>(({ snap
   if (accounts.length === 0) return null;
 
   return (
-    <Flexbox className={styles.root} gap={6}>
+    <Flexbox className={placement === 'top' ? styles.top : styles.bottom} gap={6}>
       <Text strong style={{ fontSize: 12 }}>
         {t('heteroAgent.claudeQuota.accounts')}
       </Text>
