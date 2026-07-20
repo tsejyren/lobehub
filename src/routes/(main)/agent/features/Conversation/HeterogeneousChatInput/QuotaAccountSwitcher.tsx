@@ -4,15 +4,15 @@ import type { ClaudeCodeQuotaSnapshot } from '@lobechat/electron-client-ipc';
 import { Flexbox, Text } from '@lobehub/ui';
 import { Button } from '@lobehub/ui/base-ui';
 import { createStaticStyles, cssVar } from 'antd-style';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAgentId } from '@/features/ChatInput/hooks/useAgentId';
-import { agentQuotaService } from '@/services/agentQuota';
+
+import { createQuotaAccountManagerModal } from './QuotaAccountManagerModal';
 
 const styles = createStaticStyles(({ css }) => ({
-  // Divider sits on the side facing the quota windows: below when the switcher
-  // is on top of the panel, above when it trails the windows.
+  // Divider faces the quota windows: below when on top, above when it trails.
   bottom: css`
     padding-block-start: 8px;
     border-block-start: 1px solid ${cssVar.colorBorderSecondary};
@@ -23,14 +23,10 @@ const styles = createStaticStyles(({ css }) => ({
   `,
 }));
 
-type Account = Awaited<ReturnType<typeof agentQuotaService.listAccounts>>[number];
-type Binding = Awaited<ReturnType<typeof agentQuotaService.listBindings>>[number];
-
 /**
- * Account section of the Claude Code quota panel: lists the persisted provider
- * accounts and lets the user switch (pin) which account the current agent runs
- * on. Rendered above the quota windows (`placement="top"`) so the account —
- * the thing the user acts on — reads first.
+ * Compact account line in the quota panel: shows the account this quota belongs
+ * to and a "Manage" entry into the full account-pool modal (mode / rotation /
+ * per-account controls). The heavy lifting lives in QuotaAccountManagerModal.
  */
 const QuotaAccountSwitcher = memo<{
   placement?: 'top' | 'bottom';
@@ -38,81 +34,35 @@ const QuotaAccountSwitcher = memo<{
 }>(({ snapshot, placement = 'top' }) => {
   const { t } = useTranslation('chat');
   const agentId = useAgentId();
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [bindings, setBindings] = useState<Binding[]>([]);
-  const [busy, setBusy] = useState(false);
+  const identity = snapshot.identity;
 
-  const reload = useCallback(async () => {
-    const [accs, binds] = await Promise.all([
-      agentQuotaService.listAccounts(),
-      agentId ? agentQuotaService.listBindings(agentId) : Promise.resolve([] as Binding[]),
-    ]);
-    setAccounts(accs);
-    setBindings(binds);
+  const openManager = useCallback(() => {
+    if (agentId) createQuotaAccountManagerModal(agentId).open();
   }, [agentId]);
 
-  // Ingestion now happens in ClaudeCodeQuotaMenu.fetchQuota (DB-first); the
-  // switcher just reloads the persisted account list whenever the panel gets a
-  // fresh snapshot (its `updatedAt` bumps after each refresh).
-  useEffect(() => {
-    void reload().catch(() => {});
-  }, [snapshot.updatedAt, reload]);
-
-  const pinnedId = bindings.find((b) => b.role === 'pinned')?.accountId;
-
-  const handleSwitch = useCallback(
-    async (accountId: string) => {
-      if (!agentId) return;
-      setBusy(true);
-      try {
-        if (!bindings.some((b) => b.accountId === accountId)) {
-          await agentQuotaService.bindAccount(agentId, accountId, 'pool');
-        }
-        await agentQuotaService.switchAccount(agentId, accountId);
-        await reload();
-      } finally {
-        setBusy(false);
-      }
-    },
-    [agentId, bindings, reload],
-  );
-
-  if (accounts.length === 0) return null;
+  if (!agentId) return null;
 
   return (
-    <Flexbox className={placement === 'top' ? styles.top : styles.bottom} gap={4}>
-      {accounts.map((a) => {
-        const active = a.id === pinnedId;
-        return (
-          <Flexbox horizontal align="center" gap={8} justify="space-between" key={a.id}>
-            <Flexbox horizontal align="center" gap={6} style={{ minWidth: 0 }}>
-              <Text ellipsis style={{ fontSize: 12 }}>
-                {a.label || a.email || a.externalAccountId}
-              </Text>
-              {a.planTier && (
-                <Text style={{ flex: 'none', fontSize: 12 }} type="secondary">
-                  {a.planTier}
-                </Text>
-              )}
-            </Flexbox>
-            {active ? (
-              <Text style={{ flex: 'none', fontSize: 12 }} type="secondary">
-                {t('heteroAgent.claudeQuota.accountActive')}
-              </Text>
-            ) : (
-              <Button
-                disabled={busy}
-                size="small"
-                style={{ flex: 'none' }}
-                type="primary"
-                onClick={() => void handleSwitch(a.id)}
-              >
-                {t('heteroAgent.claudeQuota.accountSwitch')}
-              </Button>
-            )}
-          </Flexbox>
-        );
-      })}
+    <Flexbox
+      horizontal
+      align={'center'}
+      className={placement === 'top' ? styles.top : styles.bottom}
+      gap={8}
+      justify={'space-between'}
+    >
+      <Flexbox horizontal align={'center'} gap={6} style={{ minWidth: 0 }}>
+        <Text ellipsis style={{ fontSize: 12 }}>
+          {identity?.displayName || identity?.email || t('heteroAgent.claudeQuota.accounts')}
+        </Text>
+        {identity?.planTier && (
+          <Text style={{ flex: 'none', fontSize: 12 }} type={'secondary'}>
+            {identity.planTier}
+          </Text>
+        )}
+      </Flexbox>
+      <Button size={'small'} style={{ flex: 'none' }} onClick={openManager}>
+        {t('heteroAgent.claudeQuota.manage.entry')}
+      </Button>
     </Flexbox>
   );
 });

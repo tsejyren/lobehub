@@ -28,12 +28,23 @@ class AgentQuotaService {
 
   listBindings = async (agentId: string) => lambdaClient.agentQuota.listBindings.query({ agentId });
 
-  /** UI "switch account": pin one account for an agent. */
+  /** UI "switch account": pin one account for an agent (Manual mode). */
   switchAccount = async (agentId: string, accountId: string) =>
     lambdaClient.agentQuota.switchAccount.mutate({ accountId, agentId });
 
-  bindAccount = async (agentId: string, accountId: string, role: 'pinned' | 'pool' = 'pool') =>
-    lambdaClient.agentQuota.bindAccount.mutate({ accountId, agentId, role });
+  bindAccount = async (
+    agentId: string,
+    accountId: string,
+    role: 'pinned' | 'pool' | 'disabled' = 'pool',
+  ) => lambdaClient.agentQuota.bindAccount.mutate({ accountId, agentId, role });
+
+  /** Remove a binding row entirely (drop the account from this agent's pool). */
+  unbindAccount = async (bindingId: string) =>
+    lambdaClient.agentQuota.unbindAccount.mutate({ id: bindingId });
+
+  /** Who the load balancer would pick right now (Auto mode preview + reason). */
+  selectAccountForAgent = async (agentId: string, modelScope?: string) =>
+    lambdaClient.agentQuota.selectAccountForAgent.query({ agentId, modelScope });
 }
 
 export const agentQuotaService = new AgentQuotaService();
