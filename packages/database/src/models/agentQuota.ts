@@ -7,7 +7,6 @@ import type {
   NewAgentAccountBinding,
   NewAgentProviderAccount,
   NewAgentQuotaCalibration,
-  NewAgentQuotaSnapshot,
   NewAgentQuotaUsageLedger,
   NewAgentQuotaWindow,
   QuotaAccountCredentials,
@@ -276,7 +275,7 @@ export class AgentQuotaSnapshotModel {
     this.userId = userId;
   }
 
-  append = async (rows: Omit<NewAgentQuotaSnapshot, 'userId'>[]) => {
+  append = async (rows: Omit<typeof agentQuotaSnapshots.$inferInsert, 'userId'>[]) => {
     if (rows.length === 0) return [];
     return this.db
       .insert(agentQuotaSnapshots)
