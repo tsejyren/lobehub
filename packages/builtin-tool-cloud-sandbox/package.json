@@ -18,8 +18,8 @@
     "@lobechat/types": "workspace:*"
   },
   "peerDependencies": {
-    "@lobehub/ui": "^5",
-    "antd": "^6",
+    "@lobehub/ui": "^5.23.1",
+    "antd": "^6.5.1",
     "antd-style": "*",
     "lucide-react": "*",
     "react": "*",
