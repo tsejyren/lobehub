@@ -9,7 +9,6 @@ import type {
   NewAgentQuotaCalibration,
   NewAgentQuotaUsageLedger,
   NewAgentQuotaWindow,
-  QuotaAccountCredentials,
 } from '../schemas';
 import {
   agentAccountBindings,
@@ -18,10 +17,13 @@ import {
   agentQuotaSnapshots,
   agentQuotaUsageLedger,
   agentQuotaWindows,
-  QuotaBindingRole,
-  QuotaCredentialMode,
 } from '../schemas';
 import type { LobeChatDatabase } from '../type';
+import {
+  type QuotaAccountCredentials,
+  QuotaBindingRole,
+  QuotaCredentialMode,
+} from '../types/agentQuota';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Accounts — identity + credential vault
