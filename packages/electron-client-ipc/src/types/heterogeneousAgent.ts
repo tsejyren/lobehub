@@ -126,7 +126,7 @@ export interface ClaudeCodeAccountIdentity {
 export interface ClaudeCodeQuotaReading {
   capturedAt: number;
   isActive?: boolean;
-  limitKind: string;
+  limitType: string;
   resetsAt: number | null;
   scopeKey: string;
   severity?: string;

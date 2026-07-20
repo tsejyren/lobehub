@@ -63,7 +63,7 @@ const AUTO = 'auto';
 const clampPercent = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
 
 const weeklyLeftOf = (windows: QuotaWindow[]): number | undefined => {
-  const wk = windows.find((w) => w.limitKind === 'weekly_all');
+  const wk = windows.find((w) => w.limitType === 'weekly_all');
   if (!wk) return undefined;
   const used = wk.lastUtilization ?? wk.peakUtilization;
   return used == null ? undefined : clampPercent(100 - used);

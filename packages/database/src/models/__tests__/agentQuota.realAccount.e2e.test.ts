@@ -113,7 +113,7 @@ describe.skipIf(!RUN)('quota real-account E2E (local DB)', () => {
         accountId: account.id,
         capturedAt: new Date(r.capturedAt),
         isActive: r.isActive,
-        limitKind: r.limitKind,
+        limitType: r.limitType,
         resetsAt: r.resetsAt == null ? null : new Date(r.resetsAt),
         scopeKey: r.scopeKey,
         severity: r.severity,
@@ -130,7 +130,7 @@ describe.skipIf(!RUN)('quota real-account E2E (local DB)', () => {
       );
       await windows.upsert({
         accountId: account.id,
-        limitKind: w.limitKind,
+        limitType: w.limitType,
         observedCostUsd,
         peakUtilization: w.peakUtilization,
         resetsAt: new Date(w.resetsAt),
@@ -145,8 +145,8 @@ describe.skipIf(!RUN)('quota real-account E2E (local DB)', () => {
     const withReset = readings.filter((r) => r.resetsAt != null);
     expect(stored.length).toBe(withReset.length);
     for (const r of withReset) {
-      const w = stored.find((x) => x.limitKind === r.limitKind && x.scopeKey === r.scopeKey);
-      expect(w, `window for ${r.limitKind}/${r.scopeKey}`).toBeTruthy();
+      const w = stored.find((x) => x.limitType === r.limitType && x.scopeKey === r.scopeKey);
+      expect(w, `window for ${r.limitType}/${r.scopeKey}`).toBeTruthy();
       expect(w!.peakUtilization).toBe(r.utilization);
       expect(w!.resetsAt!.getTime()).toBe(r.resetsAt);
       // window start is exactly resets_at - windowSeconds
@@ -170,7 +170,7 @@ describe.skipIf(!RUN)('quota real-account E2E (local DB)', () => {
     console.log(
       '[E2E] persisted windows',
       stored
-        .map((w) => `${w.limitKind}${w.scopeKey ? '/' + w.scopeKey : ''}=${w.peakUtilization}%`)
+        .map((w) => `${w.limitType}${w.scopeKey ? '/' + w.scopeKey : ''}=${w.peakUtilization}%`)
         .join(' '),
     );
   });

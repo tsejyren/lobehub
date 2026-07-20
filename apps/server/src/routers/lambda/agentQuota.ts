@@ -26,7 +26,7 @@ const providerSchema = z.enum(['claude-code', 'codex']);
 const readingSchema = z.object({
   capturedAt: z.number(),
   isActive: z.boolean().optional(),
-  limitKind: z.string(),
+  limitType: z.string(),
   rateLimited: z.boolean().optional(),
   resetsAt: z.number().nullable(),
   scopeKey: z.string(),

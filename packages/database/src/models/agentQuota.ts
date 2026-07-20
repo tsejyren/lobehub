@@ -283,10 +283,10 @@ export class AgentQuotaSnapshotModel {
       .returning();
   };
 
-  /** The most recent reading per (limitKind, scopeKey) for an account. */
+  /** The most recent reading per (limitType, scopeKey) for an account. */
   latestPerBucket = async (accountId: string) =>
     this.db
-      .selectDistinctOn([agentQuotaSnapshots.limitKind, agentQuotaSnapshots.scopeKey])
+      .selectDistinctOn([agentQuotaSnapshots.limitType, agentQuotaSnapshots.scopeKey])
       .from(agentQuotaSnapshots)
       .where(
         and(
@@ -295,7 +295,7 @@ export class AgentQuotaSnapshotModel {
         ),
       )
       .orderBy(
-        agentQuotaSnapshots.limitKind,
+        agentQuotaSnapshots.limitType,
         agentQuotaSnapshots.scopeKey,
         desc(agentQuotaSnapshots.capturedAt),
       );
@@ -379,7 +379,7 @@ export class AgentQuotaWindowModel {
         },
         target: [
           agentQuotaWindows.accountId,
-          agentQuotaWindows.limitKind,
+          agentQuotaWindows.limitType,
           agentQuotaWindows.scopeKey,
           agentQuotaWindows.resetsAt,
         ],
@@ -422,12 +422,12 @@ export class AgentQuotaCalibrationModel {
   };
 
   /** Latest calibration for a (kind, scope) bucket. */
-  latest = async (accountId: string, limitKind: string, scopeKey = '') => {
+  latest = async (accountId: string, limitType: string, scopeKey = '') => {
     const row = await this.db.query.agentQuotaCalibrations.findFirst({
       where: and(
         eq(agentQuotaCalibrations.userId, this.userId),
         eq(agentQuotaCalibrations.accountId, accountId),
-        eq(agentQuotaCalibrations.limitKind, limitKind),
+        eq(agentQuotaCalibrations.limitType, limitType),
         eq(agentQuotaCalibrations.scopeKey, scopeKey),
       ),
       orderBy: [desc(agentQuotaCalibrations.calibratedAt)],

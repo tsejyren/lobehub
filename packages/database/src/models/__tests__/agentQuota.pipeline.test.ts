@@ -85,30 +85,28 @@ describe('quota fossilization pipeline', () => {
       readings.push(
         {
           capturedAt: s.start + HOUR,
-          limitKind: 'session',
+          limitType: 'session',
           resetsAt,
           scopeKey: '',
           utilization: Math.round(s.util / 2),
         },
         {
           capturedAt: s.start + 4 * HOUR,
-          limitKind: 'session',
+          limitType: 'session',
           resetsAt,
           scopeKey: '',
           utilization: s.util,
         },
       );
       await snapshots.append(
-        readings
-          .slice(-2)
-          .map((r) => ({
-            accountId: account.id,
-            capturedAt: new Date(r.capturedAt),
-            limitKind: r.limitKind,
-            resetsAt: new Date(r.resetsAt!),
-            scopeKey: r.scopeKey,
-            utilization: r.utilization,
-          })),
+        readings.slice(-2).map((r) => ({
+          accountId: account.id,
+          capturedAt: new Date(r.capturedAt),
+          limitType: r.limitType,
+          resetsAt: new Date(r.resetsAt!),
+          scopeKey: r.scopeKey,
+          utilization: r.utilization,
+        })),
       );
       // ledger: one opus turn whose computed cost equals the window's spend.
       // opus $5/$25 per MTok; pick output tokens so cost ≈ s.cost.
@@ -137,7 +135,7 @@ describe('quota fossilization pipeline', () => {
       await windows.upsert({
         accountId: account.id,
         contaminated: false,
-        limitKind: w.limitKind,
+        limitType: w.limitType,
         observedCostUsd,
         peakUtilization: w.peakUtilization,
         resetsAt: new Date(w.resetsAt),
@@ -166,7 +164,7 @@ describe('quota fossilization pipeline', () => {
       accountId: account.id,
       capacityUsd: calibration.capacityUsd,
       confidence: calibration.confidence,
-      limitKind: 'session',
+      limitType: 'session',
       method: calibration.method,
       sampleCount: calibration.sampleCount,
       scopeKey: '',

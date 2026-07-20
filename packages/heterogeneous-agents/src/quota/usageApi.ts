@@ -57,7 +57,7 @@ export const mapClaudeUsageToReadings = (
       .map((l) => ({
         capturedAt,
         isActive: l.is_active,
-        limitKind: l.kind,
+        limitType: l.kind,
         resetsAt: parseResetsAt(l.resets_at),
         scopeKey: l.scope?.model?.display_name ?? '',
         severity: l.severity,
@@ -69,7 +69,7 @@ export const mapClaudeUsageToReadings = (
   if (payload.five_hour) {
     readings.push({
       capturedAt,
-      limitKind: 'session',
+      limitType: 'session',
       resetsAt: parseResetsAt(payload.five_hour.resets_at),
       scopeKey: '',
       utilization: utilOf(payload.five_hour),
@@ -78,7 +78,7 @@ export const mapClaudeUsageToReadings = (
   if (payload.seven_day) {
     readings.push({
       capturedAt,
-      limitKind: 'weekly_all',
+      limitType: 'weekly_all',
       resetsAt: parseResetsAt(payload.seven_day.resets_at),
       scopeKey: '',
       utilization: utilOf(payload.seven_day),

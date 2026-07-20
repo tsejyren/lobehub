@@ -12,7 +12,7 @@ import type {
 export interface QuotaWindowRow {
   lastSeenAt?: Date | string | null;
   lastUtilization?: number | null;
-  limitKind: string;
+  limitType: string;
   peakUtilization: number;
   resetsAt?: Date | string | null;
   scopeKey: string;
@@ -46,7 +46,7 @@ const toWindow = (row: QuotaWindowRow | undefined): HeteroQuotaWindow | null => 
 };
 
 const isWeeklyAll = (row: QuotaWindowRow): boolean =>
-  row.limitKind === 'weekly_all' || (row.limitKind.startsWith('weekly') && !row.scopeKey);
+  row.limitType === 'weekly_all' || (row.limitType.startsWith('weekly') && !row.scopeKey);
 
 const identityOf = (account: QuotaAccountRow): ClaudeCodeAccountIdentity => ({
   displayName: account.displayName ?? undefined,
@@ -66,9 +66,9 @@ export const buildClaudeSnapshotFromWindows = (
   account: QuotaAccountRow,
   windows: QuotaWindowRow[],
 ): ClaudeCodeQuotaSnapshot => {
-  const session = windows.find((w) => w.limitKind === 'session');
+  const session = windows.find((w) => w.limitType === 'session');
   const weekly = windows.find(isWeeklyAll);
-  const scoped = windows.find((w) => w.limitKind === 'weekly_scoped' && !!w.scopeKey);
+  const scoped = windows.find((w) => w.limitType === 'weekly_scoped' && !!w.scopeKey);
 
   const updatedAt = windows.reduce((max, w) => Math.max(max, toMs(w.lastSeenAt) ?? 0), 0);
 

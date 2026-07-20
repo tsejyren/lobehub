@@ -143,7 +143,7 @@ describe('quota data tables', () => {
       {
         accountId: a1.id,
         capturedAt: new Date('2026-07-12T18:00:00Z'),
-        limitKind: 'session',
+        limitType: 'session',
         resetsAt: reset,
         scopeKey: '',
         utilization: 20,
@@ -151,7 +151,7 @@ describe('quota data tables', () => {
       {
         accountId: a1.id,
         capturedAt: new Date('2026-07-12T19:00:00Z'),
-        limitKind: 'session',
+        limitType: 'session',
         resetsAt: reset,
         scopeKey: '',
         utilization: 26,
@@ -159,14 +159,14 @@ describe('quota data tables', () => {
       {
         accountId: a1.id,
         capturedAt: new Date('2026-07-12T19:00:00Z'),
-        limitKind: 'weekly_scoped',
+        limitType: 'weekly_scoped',
         resetsAt: reset,
         scopeKey: 'Fable',
         utilization: 38,
       },
     ]);
     const latest = await snapshots.latestPerBucket(a1.id);
-    const session = latest.find((r) => r.limitKind === 'session');
+    const session = latest.find((r) => r.limitType === 'session');
     expect(session?.utilization).toBe(26);
     const fable = latest.find((r) => r.scopeKey === 'Fable');
     expect(fable?.utilization).toBe(38);
@@ -176,7 +176,7 @@ describe('quota data tables', () => {
     const a1 = await accounts.create({ provider: 'claude-code' });
     const base = {
       accountId: a1.id,
-      limitKind: 'session',
+      limitType: 'session',
       resetsAt: reset,
       scopeKey: '',
       windowSeconds: 18_000,
@@ -231,7 +231,7 @@ describe('quota data tables', () => {
       accountId: a1.id,
       capacityUsd: 500,
       confidence: 0.4,
-      limitKind: 'session',
+      limitType: 'session',
       method: 'ratio-median',
       sampleCount: 8,
       scopeKey: '',
@@ -241,7 +241,7 @@ describe('quota data tables', () => {
       calibratedAt: new Date(Date.now() + 1000),
       capacityUsd: 548,
       confidence: 0.6,
-      limitKind: 'session',
+      limitType: 'session',
       method: 'ratio-median',
       sampleCount: 12,
       scopeKey: '',

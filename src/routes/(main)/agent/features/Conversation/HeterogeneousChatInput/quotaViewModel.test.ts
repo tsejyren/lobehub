@@ -18,7 +18,7 @@ const windows: QuotaWindowRow[] = [
   {
     lastSeenAt: new Date('2026-07-18T08:00:00Z'),
     lastUtilization: 43,
-    limitKind: 'session',
+    limitType: 'session',
     peakUtilization: 61,
     resetsAt: sessionReset,
     scopeKey: '',
@@ -27,7 +27,7 @@ const windows: QuotaWindowRow[] = [
   {
     lastSeenAt: new Date('2026-07-18T08:00:00Z'),
     lastUtilization: 62,
-    limitKind: 'weekly_all',
+    limitType: 'weekly_all',
     peakUtilization: 64,
     resetsAt: reset,
     scopeKey: '',
@@ -36,7 +36,7 @@ const windows: QuotaWindowRow[] = [
   {
     lastSeenAt: new Date('2026-07-18T08:00:00Z'),
     lastUtilization: 100,
-    limitKind: 'weekly_scoped',
+    limitType: 'weekly_scoped',
     peakUtilization: 100,
     resetsAt: reset,
     scopeKey: 'Fable',
@@ -77,7 +77,7 @@ describe('buildClaudeSnapshotFromWindows', () => {
     const snap = buildClaudeSnapshotFromWindows(account, [
       {
         lastUtilization: null,
-        limitKind: 'session',
+        limitType: 'session',
         peakUtilization: 150,
         resetsAt: reset,
         scopeKey: '',
@@ -92,7 +92,7 @@ describe('buildClaudeSnapshotFromWindows', () => {
       {
         lastSeenAt: '2026-07-18T08:00:00Z',
         lastUtilization: 20,
-        limitKind: 'session',
+        limitType: 'session',
         peakUtilization: 20,
         resetsAt: '2026-07-18T20:50:00Z',
         scopeKey: '',
@@ -111,7 +111,7 @@ describe('isQuotaStale', () => {
   const fresh: QuotaWindowRow = {
     lastSeenAt: new Date('2026-07-18T08:57:00Z'),
     lastUtilization: 10,
-    limitKind: 'session',
+    limitType: 'session',
     peakUtilization: 10,
     resetsAt: reset,
     scopeKey: '',

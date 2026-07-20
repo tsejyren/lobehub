@@ -137,7 +137,7 @@ describe('projectWindows', () => {
   const reset = Date.parse('2026-07-12T20:50:00Z');
   const mk = (over: Partial<QuotaLimitReading>): QuotaLimitReading => ({
     capturedAt: reset - 3_600_000,
-    limitKind: 'session',
+    limitType: 'session',
     resetsAt: reset,
     scopeKey: '',
     utilization: 10,
@@ -164,13 +164,13 @@ describe('projectWindows', () => {
     const windows = projectWindows([
       mk({ capturedAt: reset - 3_000_000, utilization: 40 }),
       mk({ capturedAt: reset - 2_000_000, rateLimited: true, utilization: 100 }),
-      mk({ limitKind: 'weekly_scoped', scopeKey: 'Fable', utilization: 38 }),
+      mk({ limitType: 'weekly_scoped', scopeKey: 'Fable', utilization: 38 }),
     ]);
     expect(windows).toHaveLength(2);
-    const session = windows.find((w) => w.limitKind === 'session')!;
+    const session = windows.find((w) => w.limitType === 'session')!;
     expect(session.rateLimitedAt).toBe(reset - 2_000_000);
     const fable = windows.find((w) => w.scopeKey === 'Fable')!;
-    expect(fable.limitKind).toBe('weekly_scoped');
+    expect(fable.limitType).toBe('weekly_scoped');
   });
 
   it('ignores readings without a resetsAt', () => {
@@ -332,12 +332,12 @@ describe('mapClaudeUsageToReadings', () => {
     expect(readings).toHaveLength(3);
     expect(readings[0]).toMatchObject({
       capturedAt: 1000,
-      limitKind: 'session',
+      limitType: 'session',
       scopeKey: '',
       utilization: 26,
     });
     expect(readings[0].resetsAt).toBe(Date.parse('2026-07-12T20:50:00Z'));
-    const fable = readings.find((r) => r.limitKind === 'weekly_scoped')!;
+    const fable = readings.find((r) => r.limitType === 'weekly_scoped')!;
     expect(fable.scopeKey).toBe('Fable');
     expect(fable.utilization).toBe(38);
     expect(fable.isActive).toBe(true);
@@ -351,7 +351,7 @@ describe('mapClaudeUsageToReadings', () => {
     expect(readings).toEqual([
       {
         capturedAt: 1000,
-        limitKind: 'session',
+        limitType: 'session',
         resetsAt: 1_760_000_000_000,
         scopeKey: '',
         utilization: 40,

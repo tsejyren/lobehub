@@ -47,7 +47,7 @@ export interface QuotaLimitReading {
   capturedAt: number;
   isActive?: boolean;
   /** Raw `limits[].kind`, e.g. `session` / `weekly_all` / `weekly_scoped`. */
-  limitKind: string;
+  limitType: string;
   /** True if a real 429 was observed at/around this reading. */
   rateLimited?: boolean;
   /** ms epoch of the window reset, or null if the provider didn't report one. */
@@ -59,12 +59,12 @@ export interface QuotaLimitReading {
   utilization: number;
 }
 
-/** A projected concrete window, keyed by (limitKind, scopeKey, resetsAt). */
+/** A projected concrete window, keyed by (limitType, scopeKey, resetsAt). */
 export interface QuotaWindowProjection {
   firstSeenAt: number;
   lastSeenAt: number;
   lastUtilization: number;
-  limitKind: string;
+  limitType: string;
   peakUtilization: number;
   rateLimitedAt: number | null;
   resetsAt: number;
@@ -90,5 +90,5 @@ export const CLAUDE_WEEKLY_WINDOW_SECONDS = 7 * 24 * 60 * 60;
  * Resolve the window length for a Claude limit kind. Anything starting with
  * `weekly` is the 7-day window; everything else is the 5-hour session window.
  */
-export const windowSecondsForKind = (limitKind: string): number =>
-  limitKind.startsWith('weekly') ? CLAUDE_WEEKLY_WINDOW_SECONDS : CLAUDE_SESSION_WINDOW_SECONDS;
+export const windowSecondsForKind = (limitType: string): number =>
+  limitType.startsWith('weekly') ? CLAUDE_WEEKLY_WINDOW_SECONDS : CLAUDE_SESSION_WINDOW_SECONDS;
